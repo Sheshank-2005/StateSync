@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Accessibility & Appearance | StateSync{% endblock %}
+{% block content %}
+<div class="mb-4"><h2 class="fw-bold">Accessibility & Appearance</h2><p class="text-secondary">Choose display settings that make StateSync more comfortable to use. These preferences are saved to your account.</p></div>
+<form method="post" class="side-card">{% csrf_token %}
+  <div class="mb-4"><label class="form-label fw-semibold" for="theme">Theme</label><select class="form-select" id="theme" name="theme"><option value="light" {% if prefs.theme == 'light' %}selected{% endif %}>Light</option><option value="dark" {% if prefs.theme == 'dark' %}selected{% endif %}>Dark</option></select><div class="form-text">Applies across your signed-in pages.</div></div>
+  <div class="mb-4"><label class="form-label fw-semibold" for="font_size">Text size</label><select class="form-select" id="font_size" name="font_size"><option value="normal" {% if prefs.font_size == 'normal' %}selected{% endif %}>Normal</option><option value="large" {% if prefs.font_size == 'large' %}selected{% endif %}>Large</option><option value="xlarge" {% if prefs.font_size == 'xlarge' %}selected{% endif %}>Extra large</option></select></div>
+  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="high_contrast" name="high_contrast" {% if prefs.high_contrast %}checked{% endif %}><label class="form-check-label" for="high_contrast">Increase text contrast</label></div>
+  <div class="form-check mb-4"><input class="form-check-input" type="checkbox" id="reduce_motion" name="reduce_motion" {% if prefs.reduce_motion %}checked{% endif %}><label class="form-check-label" for="reduce_motion">Reduce animations and transitions</label></div>
+  <div class="alert alert-light border mt-4"><strong>Keyboard shortcuts</strong><ul class="mb-0 mt-2"><li><kbd>Ctrl</kbd> + <kbd>S</kbd>: sync the open project</li><li><kbd>Esc</kbd>: exit focus mode</li></ul></div>
+  <button class="btn btn-primary">Save preferences</button>
+</form>
+{% endblock %}

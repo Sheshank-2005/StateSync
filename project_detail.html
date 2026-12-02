@@ -1,0 +1,377 @@
+{% extends 'base.html' %}
+{% block title %}{{ project.title }} | StateSync{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+  <div><a href="{% url 'dashboard' %}" class="small text-decoration-none">← Dashboard</a><h2 class="fw-bold mt-2 mb-1">{{ project.title }}</h2><p class="text-secondary mb-1">{{ project.description }}</p><div class="d-flex gap-2 flex-wrap"><span class="priority priority-{{ project.priority|lower }}">{{ project.priority }} priority</span><span class="small text-secondary">{% if project.due_date %}Due {{ project.due_date|date:"d M Y" }}{% else %}No deadline set{% endif %}</span></div></div>
+  <div class="d-flex align-items-center gap-2 flex-wrap"><span class="save-pill"><span id="connection-dot" class="status-dot">●</span> <span id="connection-label">Online</span></span><a href="{% url 'project_history' project.pk %}" class="btn btn-outline-secondary btn-sm">History & Compare</a><a href="{% url 'export_project' project.pk %}" class="btn btn-outline-secondary btn-sm">Export .md</a></div>
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% if can_edit %}{% if can_manage_collaborators %}<a class="btn btn-sm btn-outline-primary" href="{% url 'collaboration_settings' project.pk %}">Share & Collaborate</a>{% endif %}
+  <form method="post" action="{% url 'toggle_favorite' project.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% if project.is_favorite %}★ Remove favorite{% else %}☆ Add favorite{% endif %}</button></form>
+  <form method="post" action="{% url 'duplicate_project' project.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Duplicate project</button></form>
+  <form method="post" action="{% url 'toggle_archive' project.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">Archive project</button></form>{% endif %}
+</div>
+{% if not can_edit %}<div class="alert alert-info">You have view-only access to this shared project.</div>{% endif %}
+<section class="side-card mb-3" id="collaboration-presence" data-live-state-url="{% url 'live_project_state' project.pk %}" data-heartbeat-url="{% url 'collaboration_heartbeat' project.pk %}" data-presence-url="{% url 'collaboration_presence' project.pk %}">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><h6 class="fw-bold mb-1">Live collaborators</h6><p class="small text-secondary mb-0">People currently active in this workspace</p></div><span class="small text-secondary" id="presence-status">Checking presence…</span></div>
+  <div class="collaborator-presence mt-2" id="presence-list"><span class="small text-secondary">No other active collaborators yet.</span></div>
+</section>
+{% if can_edit %}<details class="side-card mb-3">
+  <summary class="fw-semibold">Edit project details</summary>
+  <form method="post" action="{% url 'update_project' project.pk %}" class="row g-3 mt-1">
+    {% csrf_token %}
+    <div class="col-md-6"><label class="form-label" for="id_title">Project name</label><input class="form-control" id="id_title" name="title" maxlength="160" value="{{ project.title }}" required></div>
+    <div class="col-md-6"><label class="form-label" for="id_priority">Priority</label><select class="form-select" id="id_priority" name="priority"><option value="Low" {% if project.priority == "Low" %}selected{% endif %}>Low</option><option value="Medium" {% if project.priority == "Medium" %}selected{% endif %}>Medium</option><option value="High" {% if project.priority == "High" %}selected{% endif %}>High</option></select></div>
+    <div class="col-md-6"><label class="form-label" for="id_due_date">Due date</label><input class="form-control" type="date" id="id_due_date" name="due_date" value="{{ project.due_date|date:'Y-m-d' }}"></div>
+    <div class="col-12"><label class="form-label" for="id_description">Description</label><textarea class="form-control" id="id_description" name="description" rows="2">{{ project.description }}</textarea></div>
+    <div class="col-12"><button class="btn btn-primary btn-sm">Save project details</button></div>
+  </form>
+</details>{% endif %}
+<section class="side-card mb-3 resume-assistant" id="smart-resume-assistant">
+  <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap"><div><span class="badge text-bg-primary mb-2">SMART RESUME ASSISTANT</span><h5 class="fw-bold mb-1">Welcome back to {{ project.title }}</h5><p class="text-secondary mb-2">Here is your saved working context and a suggested next step.</p></div><a class="btn btn-sm btn-outline-primary" href="{% url 'project_history' project.pk %}">Review versions</a></div>
+  <div class="row g-3 mt-1"><div class="col-md-4"><div class="resume-stat"><small>Last saved</small><strong>{{ project.updated_at|date:"d M Y, h:i A" }}</strong></div></div><div class="col-md-4"><div class="resume-stat"><small>Last working task</small><strong>{{ resume_hint|default:"No active task recorded" }}</strong></div></div><div class="col-md-4"><div class="resume-stat"><small>Open tasks</small><strong>{{ open_task_count }}</strong></div></div></div>
+  <div class="resume-next mt-3"><strong>Suggested next action</strong><p class="mb-0">{% if next_task %}Continue with “{{ next_task.title }}”.{% elif task_total %}All checklist tasks are complete. Review your notes or update the project stage.{% else %}Add your first task to create a clear next step.{% endif %}</p></div>
+</section>
+<div class="row g-3" id="workspace-layout">
+  <div class="col-lg-8" id="editor-column"><section class="editor-card">
+    <div class="editor-toolbar"><strong>Project editor</strong><span class="small text-secondary" id="save-status">Loading workspace…</span></div>
+    <div class="row mt-3 g-2 align-items-end">
+      <div class="col-sm-7"><label class="form-label" for="workflow">Workflow stage</label><select id="workflow" class="form-select" {% if not can_edit %}disabled{% endif %}>{% for stage in stages %}<option value="{{ stage }}" {% if project.workflow_stage == stage %}selected{% endif %}>{{ stage }}</option>{% endfor %}</select></div>
+      <div class="col-sm-5"><label class="form-label" for="current-task">Current task</label><input id="current-task" class="form-control" {% if not can_edit %}readonly{% endif %} value="{{ project.state_json.currentTask|default:''|escape }}" placeholder="e.g. Draft introduction"></div>
+    </div>
+    <label class="form-label mt-3" for="content">Working notes / unfinished work</label>
+    <textarea id="content" class="form-control editor-area" {% if not can_edit %}readonly{% endif %} placeholder="Start writing your ideas, notes or unfinished work here...">{{ project.content }}</textarea>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2"><span class="small text-secondary"><span id="word-count">0 words</span> · <span id="char-count">0 characters</span></span><button class="btn btn-sm btn-outline-secondary" id="focus-button" type="button">Focus mode</button></div>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"><span class="small text-secondary" id="saved-at">Server version {{ project.version }} · {{ project.updated_at|date:"d M Y, h:i A" }}</span><button type="button" class="btn btn-primary" id="save-button">Sync now</button></div>
+  </section>
+  <section class="side-card mt-3"><div class="d-flex justify-content-between align-items-center mb-3"><div><h5 class="fw-bold mb-1">Task checklist</h5><p class="text-secondary small mb-0">Break this project into small actions.</p></div><strong>{{ task_done }}/{{ task_total }} done</strong></div>
+    <div class="progress mb-3" style="height:8px"><div class="progress-bar" role="progressbar" style="width:{{ task_percent }}%" aria-valuenow="{{ task_percent }}" aria-valuemin="0" aria-valuemax="100"></div></div>
+    {% if can_edit %}<form method="post" action="{% url 'add_task' project.pk %}" class="d-flex gap-2 mb-3">{% csrf_token %}<input class="form-control" name="title" maxlength="180" placeholder="Add a task..." required><button class="btn btn-primary">Add</button></form>{% endif %}
+    <div class="task-list">{% for task in tasks %}<div class="task-row">{% if can_edit %}<form method="post" action="{% url 'toggle_task' project.pk task.pk %}">{% csrf_token %}<button class="task-check {% if task.is_completed %}checked{% endif %}" aria-label="Toggle task">{% if task.is_completed %}✓{% endif %}</button></form>{% else %}<span class="task-check {% if task.is_completed %}checked{% endif %}">{% if task.is_completed %}✓{% endif %}</span>{% endif %}<span class="task-title {% if task.is_completed %}task-done{% endif %}">{{ task.title }}</span>{% if can_edit %}<form method="post" action="{% url 'delete_task' project.pk task.pk %}" onsubmit="return confirm('Delete this task?')">{% csrf_token %}<button class="btn btn-sm btn-link text-danger">Delete</button></form>{% endif %}</div>{% empty %}<p class="small text-secondary mb-0">No tasks yet. Add your first task above.</p>{% endfor %}</div>
+  </section></div>
+  <div class="col-lg-4" id="sidebar-column">
+    <section class="side-card mb-3"><h6 class="fw-bold">Live workspace snapshot</h6>
+      <div class="snapshot-row"><span>Workflow stage</span><strong id="stage-display">{{ project.workflow_stage }}</strong></div><div class="snapshot-row"><span>Current task</span><strong id="task-display">{{ project.state_json.currentTask|default:"—" }}</strong></div><div class="snapshot-row"><span>Scroll position</span><strong id="scroll-display">0%</strong></div><div class="snapshot-row"><span>Server version</span><strong id="version-display">{{ project.version }}</strong></div><div class="snapshot-row"><span>Pending local changes</span><strong id="pending-display">0</strong></div>
+    </section>
+    <section class="side-card mb-3" id="sync-queue-panel"><div class="d-flex justify-content-between align-items-center"><h6 class="fw-bold mb-0">Smart sync queue</h6><span class="badge text-bg-warning" id="queue-count">0 pending</span></div><p class="small text-secondary mt-2 mb-2">Offline or temporarily failed changes are kept in this browser and retried when the connection returns.</p><div class="small" id="queue-status">Queue is clear.</div><button class="btn btn-sm btn-outline-primary mt-2" type="button" id="retry-queue">Retry pending syncs</button><ul class="small text-secondary mt-2 mb-0 ps-3" id="queue-list"></ul></section>
+    <section class="side-card focus-sprint-card mb-3" id="focus-sprint">
+      <div class="d-flex justify-content-between align-items-center"><div><span class="eyebrow-chip">DEEP WORK</span><h6 class="fw-bold mt-2 mb-0">Focus sprint</h6></div><span class="focus-sprint-icon">⏱</span></div>
+      <p class="small text-secondary mt-2 mb-3">Work in a focused session, then take a short break.</p>
+      <div class="focus-clock" id="focus-clock" role="timer" aria-live="off">25:00</div>
+      <div class="focus-mode-label" id="focus-mode-label">Focus session · 25 minutes</div>
+      <div class="d-flex gap-2 mt-3"><button type="button" class="btn btn-primary btn-sm flex-fill" id="focus-start">Start focus</button><button type="button" class="btn btn-outline-secondary btn-sm" id="focus-reset">Reset</button></div>
+      <div class="focus-sprint-progress mt-3"><span id="focus-sprint-progress"></span></div>
+      <small class="text-secondary d-block mt-2" id="focus-session-count">Completed focus sessions: 0</small>
+    </section>
+    <section class="side-card"><h6 class="fw-bold">Recovery status</h6><p class="small text-secondary mb-2">Your latest server-synced project can be opened from any device after signing in. This browser also keeps a local draft while offline.</p><div class="small text-success" id="recovery-message">✓ Workspace ready</div></section>
+  </div>
+</div>
+<div class="modal fade" id="conflictModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 rounded-4"><div class="modal-header"><h5 class="modal-title">Changes found on another device</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><p>Another device has saved a newer version of this project. Choose how to continue.</p><div class="small text-secondary mb-3" id="conflict-info"></div><button class="btn btn-primary w-100 mb-2" id="use-server">Load latest server version</button><button class="btn btn-outline-secondary w-100" id="keep-local">Keep my local draft and retry</button></div></div></div></div>
+{% endblock %}
+{% block scripts %}
+{{ project.state_json|json_script:"server-state-data" }}
+<script>
+(() => {
+  const projectId = "{{ project.pk }}";
+  const syncUrl = "{% url 'sync_project' project.pk %}";
+  const csrf = "{{ csrf_token }}";
+  const initialVersion = Number("{{ project.version }}");
+  const initialServerState = JSON.parse(document.getElementById("server-state-data").textContent || "{}");
+  const dbName = "StateSyncDB";
+  const storeName = "drafts";
+  const contentBox = document.getElementById("content");
+  const stageBox = document.getElementById("workflow");
+  const taskBox = document.getElementById("current-task");
+  const statusText = document.getElementById("save-status");
+  const versionDisplay = document.getElementById("version-display");
+  const pendingDisplay = document.getElementById("pending-display");
+  const conflictModal = new bootstrap.Modal(document.getElementById("conflictModal"));
+  let serverVersion = initialVersion;
+  let saveTimer = null;
+  let latestServer = null;
+  let dirty = false;
+  let restoring = false;
+  let localSavePromise = Promise.resolve();
+  const deviceId = getDeviceId();
+  try { localStorage.setItem("statesync-last-workspace", JSON.stringify({url: window.location.pathname, title: document.title.replace(" | StateSync", ""), projectId, visitedAt: Date.now()})); } catch (e) {}
+
+  function getDeviceId() {
+    let id = localStorage.getItem("statesync-device-id");
+    if (!id) { id = "device-" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("statesync-device-id", id); }
+    return id;
+  }
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(dbName, 2);
+      request.onupgradeneeded = () => { const db = request.result; if (!db.objectStoreNames.contains(storeName)) db.createObjectStore(storeName, {keyPath:"projectId"}); if (!db.objectStoreNames.contains("syncQueue")) db.createObjectStore("syncQueue", {keyPath:"projectId"}); };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function putDraft(draft) {
+    try { const db = await openDB(); return new Promise((resolve,reject)=>{ const tx=db.transaction(storeName,"readwrite"); tx.objectStore(storeName).put(draft); tx.oncomplete=()=>{db.close();resolve();}; tx.onerror=()=>{db.close();reject(tx.error);}; }); } catch(e) { console.warn("IndexedDB unavailable", e); }
+  }
+  async function getDraft() {
+    try { const db=await openDB(); return await new Promise((resolve,reject)=>{const tx=db.transaction(storeName,"readonly");const req=tx.objectStore(storeName).get(projectId);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};}); } catch(e) { return null; }
+  }
+  async function deleteDraft(id=projectId) {
+    try { const db=await openDB(); return new Promise(resolve=>{const tx=db.transaction([storeName,"syncQueue"],"readwrite");tx.objectStore(storeName).delete(String(id));tx.objectStore("syncQueue").delete(String(id));tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();resolve();};}); } catch(e) {}
+  }
+  async function queuePut(entry) {
+    try { const db=await openDB(); return await new Promise((resolve,reject)=>{const tx=db.transaction("syncQueue","readwrite");tx.objectStore("syncQueue").put(entry);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};}); } catch(e) { console.warn("Sync queue unavailable",e); }
+  }
+  async function queueDelete(id) {
+    try { const db=await openDB(); return await new Promise(resolve=>{const tx=db.transaction("syncQueue","readwrite");tx.objectStore("syncQueue").delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();resolve();};}); } catch(e) {}
+  }
+  async function queueAll() {
+    try { const db=await openDB(); return await new Promise((resolve,reject)=>{const tx=db.transaction("syncQueue","readonly");const req=tx.objectStore("syncQueue").getAll();req.onsuccess=()=>{db.close();resolve(req.result||[]);};req.onerror=()=>{db.close();reject(req.error);};}); } catch(e) { return []; }
+  }
+  async function renderQueue() {
+    const entries=await queueAll();
+    document.getElementById("queue-count").textContent=entries.length+" pending";
+    document.getElementById("pending-display").textContent=entries.length;
+    document.getElementById("queue-status").textContent=entries.length ? "Changes are safely queued on this browser." : "Queue is clear.";
+    document.getElementById("queue-list").innerHTML="";
+    entries.slice(0,5).forEach(entry=>{const li=document.createElement("li");if(entry.conflict&&entry.projectUrl){const link=document.createElement("a");link.href=entry.projectUrl;link.textContent=(entry.projectTitle||("Project "+entry.projectId))+" · Open to resolve conflict";li.appendChild(link);}else{li.textContent=(entry.projectTitle||("Project "+entry.projectId))+" · "+(entry.lastError||"Waiting to sync");}document.getElementById("queue-list").appendChild(li);});
+  }
+  async function removeQueuedDraft(id) { await deleteDraft(id); }
+  async function retryQueuedItems(force=false) {
+    if(!navigator.onLine){document.getElementById("queue-status").textContent="Offline · queued changes will retry when online.";return;}
+    const entries=await queueAll();
+    for(const entry of entries){
+      if(entry.conflict) continue;
+      if(!force && entry.nextRetryAt && entry.nextRetryAt>Date.now()) continue;
+      try {
+        const response=await fetch(entry.syncUrl,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrf},body:JSON.stringify(entry.payload)});
+        const data=await response.json();
+        if(response.status===409 && data.conflict){entry.lastError="Conflict needs your review";entry.conflict=true;entry.nextRetryAt=0;await queuePut(entry);continue;}
+        if(!response.ok) throw new Error(data.error||"Server rejected sync");
+        await removeQueuedDraft(entry.projectId);
+        if(String(entry.projectId)===String(projectId)){serverVersion=data.version;versionDisplay.textContent=serverVersion;dirty=false;statusText.textContent="All changes synced";document.getElementById("saved-at").textContent="Synced "+data.saved_at;}
+      } catch(error) {
+        entry.attempts=(entry.attempts||0)+1;entry.lastError=String(error.message||"Network error").slice(0,120);entry.nextRetryAt=Date.now()+Math.min(60000,2000*Math.pow(2,Math.min(entry.attempts,5)));await queuePut(entry);
+      }
+    }
+    await renderQueue();
+  }
+
+  function captureState() {
+    return {scrollY:window.scrollY,cursorStart:contentBox.selectionStart||0,cursorEnd:contentBox.selectionEnd||0,currentTask:taskBox.value,viewport:{width:window.innerWidth,height:window.innerHeight},capturedAt:new Date().toISOString()};
+  }
+  function getPayload() { return {content:contentBox.value,workflow_stage:stageBox.value,state:captureState(),device_id:deviceId,base_version:serverVersion}; }
+  function restorePosition(state) {
+    if (!state || typeof state !== "object") return;
+    const start = Number.isFinite(Number(state.cursorStart)) ? Math.max(0, Math.min(Number(state.cursorStart), contentBox.value.length)) : 0;
+    const end = Number.isFinite(Number(state.cursorEnd)) ? Math.max(0, Math.min(Number(state.cursorEnd), contentBox.value.length)) : start;
+    contentBox.setSelectionRange(start, end);
+    const scrollY = Number.isFinite(Number(state.scrollY)) ? Math.max(0, Number(state.scrollY)) : 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: "auto" })));
+  }
+  function restoreServerSnapshot(snapshot) {
+    if (!snapshot) return;
+    restoring = true;
+    contentBox.value = snapshot.content || "";
+    stageBox.value = snapshot.workflow_stage || "Planning";
+    const state = snapshot.state || {};
+    taskBox.value = state.currentTask || "";
+    serverVersion = Number(snapshot.version || serverVersion);
+    versionDisplay.textContent = serverVersion;
+    restoring = false;
+    dirty = false;
+    updateSnapshot();
+    restorePosition(state);
+  }
+  function updateCounts() {
+    const text=contentBox.value.trim();
+    document.getElementById("word-count").textContent=(text ? text.split(/\s+/).length : 0)+" words";
+    document.getElementById("char-count").textContent=contentBox.value.length+" characters";
+  }
+  function updateSnapshot() {
+    document.getElementById("stage-display").textContent=stageBox.value;
+    document.getElementById("task-display").textContent=taskBox.value||"—";
+    document.getElementById("scroll-display").textContent=Math.round((window.scrollY/(document.documentElement.scrollHeight-window.innerHeight||1))*100)+"%";
+    updateCounts();
+  }
+  async function saveLocal() {
+    const payload=getPayload();
+    const queuedAt=Date.now();
+    await putDraft({projectId,payload,savedAt:queuedAt,pending:true});
+    await queuePut({projectId:String(projectId),projectTitle:document.title.replace(" | StateSync", ""),projectUrl:window.location.pathname,syncUrl,payload,queuedAt,attempts:0,lastError:"Waiting to sync",nextRetryAt:0,conflict:false});
+    await renderQueue();
+    statusText.textContent=navigator.onLine?"Changes waiting to sync…":"Saved locally · Offline";
+    updateSnapshot();
+  }
+  async function syncNow(force=false) {
+    if (!navigator.onLine) { await saveLocal(); setConnection(); return; }
+    if (!dirty && !force) return;
+    await localSavePromise;
+    statusText.textContent="Synchronising…";
+    const payload=getPayload();
+    try {
+      const response=await fetch(syncUrl,{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":csrf},body:JSON.stringify(payload)});
+      const data=await response.json();
+      if(response.status===409&&data.conflict){latestServer=data.server;document.getElementById("conflict-info").textContent="Server has version "+data.server.version+". Your editor is based on version "+serverVersion+".";conflictModal.show();statusText.textContent="Conflict needs your choice";return;}
+      if(!response.ok)throw new Error(data.error||"Sync failed");
+      serverVersion=data.version;versionDisplay.textContent=serverVersion;document.getElementById("saved-at").textContent="Synced "+data.saved_at;statusText.textContent="All changes synced";pendingDisplay.textContent="0";dirty=false;await deleteDraft();await renderQueue();document.getElementById("recovery-message").textContent="✓ Latest version synced to your account";
+    } catch(error) { await saveLocal();statusText.textContent="Sync unavailable · Local draft saved";console.error(error); }
+  }
+  function scheduleSave() {
+    if(restoring)return;
+    dirty=true;statusText.textContent="Unsaved changes…";localSavePromise=saveLocal();clearTimeout(saveTimer);saveTimer=setTimeout(()=>syncNow(),1100);
+  }
+  function setConnection() {
+    const online=navigator.onLine;
+    document.getElementById("connection-label").textContent=online?"Online":"Offline";
+    document.getElementById("connection-dot").style.color=online?"#19a66a":"#dc8b22";
+    if(online)retryQueuedItems(true);
+    else statusText.textContent="Offline · edits are stored on this device";
+  }
+  document.getElementById("save-button").addEventListener("click",()=>{dirty=true;syncNow(true);});
+  document.getElementById("retry-queue").addEventListener("click",()=>retryQueuedItems(true));
+  [contentBox,stageBox,taskBox].forEach(el=>el.addEventListener("input",scheduleSave));
+  stageBox.addEventListener("change",updateSnapshot);window.addEventListener("scroll",updateSnapshot,{passive:true});
+  window.addEventListener("online",setConnection);window.addEventListener("offline",setConnection);
+  window.addEventListener("pagehide",()=>{ if(dirty) saveLocal(); });
+  document.getElementById("focus-button").addEventListener("click",()=>{
+    document.body.classList.toggle("focus-mode");
+    document.getElementById("focus-button").textContent=document.body.classList.contains("focus-mode")?"Exit focus mode":"Focus mode";
+  });
+  document.getElementById("use-server").addEventListener("click",async()=>{
+    if(!latestServer)return;
+    restoreServerSnapshot(latestServer);
+    await deleteDraft();
+    pendingDisplay.textContent="0";
+    statusText.textContent="Loaded latest server version and restored its workspace position";
+    document.getElementById("recovery-message").textContent="✓ Latest server workspace restored";
+    conflictModal.hide();
+  });
+  document.getElementById("keep-local").addEventListener("click",async()=>{
+    if(!latestServer)return;serverVersion=latestServer.version;await saveLocal();conflictModal.hide();statusText.textContent="Local draft retained · click Sync now to retry";
+  });
+  async function initialise() {
+    const draft=await getDraft();
+    if(draft&&draft.pending&&draft.savedAt>Date.now()-7*24*60*60*1000){
+      restoring=true;contentBox.value=draft.payload.content||contentBox.value;stageBox.value=draft.payload.workflow_stage||stageBox.value;taskBox.value=(draft.payload.state||{}).currentTask||taskBox.value;pendingDisplay.textContent="1";statusText.textContent="Recovered local draft · pending sync";dirty=true;restoring=false;restorePosition(draft.payload.state||{});document.getElementById("recovery-message").textContent="✓ Unsynced local draft recovered on this browser";
+    } else {
+      statusText.textContent = "Workspace ready · restoring your last server position";
+      taskBox.value = initialServerState.currentTask || taskBox.value;
+      restorePosition(initialServerState);
+      if (initialServerState.capturedAt) {
+        document.getElementById("recovery-message").textContent = "✓ Last server-synced workspace position restored";
+      }
+    }
+    updateSnapshot();await renderQueue();setConnection();
+    setInterval(()=>retryQueuedItems(false),15000);
+    if("serviceWorker" in navigator)navigator.serviceWorker.register("/static/workspace/sw.js").catch(console.warn);
+  }
+
+
+  window.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      if (document.getElementById("save-button") && !document.getElementById("save-button").disabled) {
+        dirty = true; syncNow(true);
+      }
+    }
+    if (event.key === "Escape" && document.body.classList.contains("focus-mode")) {
+      document.body.classList.remove("focus-mode");
+      const focusButton = document.getElementById("focus-button");
+      if (focusButton) focusButton.textContent = "Focus mode";
+    }
+  });
+  // Lightweight collaboration presence: heartbeat and poll while this page is open.
+  const presencePanel = document.getElementById("collaboration-presence");
+  if (presencePanel) {
+    const csrfToken = document.querySelector("meta[name=csrf-token]")?.content || document.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+    const heartbeatUrl = presencePanel.dataset.heartbeatUrl;
+    const presenceUrl = presencePanel.dataset.presenceUrl;
+    async function sendPresence() {
+      try {
+        const body = new URLSearchParams();
+        body.set("current_task", document.getElementById("current-task")?.value || "");
+        await fetch(heartbeatUrl, {method:"POST", headers:{"X-CSRFToken":csrfToken,"Content-Type":"application/x-www-form-urlencoded"}, body});
+      } catch (e) {}
+    }
+    async function refreshPresence() {
+      try {
+        const response = await fetch(presenceUrl, {headers:{"Accept":"application/json"}});
+        if (!response.ok) return;
+        const data = await response.json();
+        const list = document.getElementById("presence-list");
+        list.replaceChildren();
+        if (!data.users.length) {
+          const empty = document.createElement("span"); empty.className="small text-secondary"; empty.textContent="No other active collaborators yet."; list.appendChild(empty);
+        } else {
+          data.users.forEach(person => {
+            const chip = document.createElement("span"); chip.className="presence-chip";
+            chip.textContent = person.username + (person.current_task ? " · " + person.current_task : "");
+            list.appendChild(chip);
+          });
+        }
+        document.getElementById("presence-status").textContent = data.users.length + " other active";
+      } catch (e) {}
+    }
+    sendPresence(); refreshPresence();
+    setInterval(sendPresence, 20000); setInterval(refreshPresence, 10000);
+  }
+  initialise();
+})();
+</script>
+<script>
+(() => {
+ const clock=document.getElementById("focus-clock"); if(!clock)return;
+ const startBtn=document.getElementById("focus-start"),resetBtn=document.getElementById("focus-reset");
+ const modeLabel=document.getElementById("focus-mode-label"),bar=document.getElementById("focus-sprint-progress"),countLabel=document.getElementById("focus-session-count");
+ let mode="focus",duration=25*60,remaining=duration,interval=null,completed=0;
+ function paint(){
+  const m=Math.floor(remaining/60),s=remaining%60;clock.textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+  bar.style.width=((duration-remaining)/duration*100)+"%";
+  modeLabel.textContent=mode==="focus"?"Focus session · 25 minutes":"Break time · 5 minutes";
+  startBtn.textContent=interval?"Pause":(remaining===duration?"Start "+(mode==="focus"?"focus":"break"):"Resume");
+  countLabel.textContent="Completed focus sessions: "+completed;
+ }
+ function stop(){if(interval){clearInterval(interval);interval=null;}}
+ function finish(){
+  stop();
+  if(mode==="focus"){completed++;mode="break";duration=5*60;remaining=duration;}
+  else{mode="focus";duration=25*60;remaining=duration;}
+  paint();
+  if("Notification" in window && Notification.permission==="granted")new Notification("StateSync Focus Sprint",{body:mode==="break"?"Great work! Time for a short break.":"Break finished. Ready to focus again?"});
+ }
+ startBtn.addEventListener("click",()=>{
+  if(interval){stop();paint();return;}
+  if(remaining<=0)remaining=duration;
+  interval=setInterval(()=>{remaining--;if(remaining<=0)finish();else paint();},1000);paint();
+ });
+ resetBtn.addEventListener("click",()=>{stop();mode="focus";duration=25*60;remaining=duration;paint();});
+ paint();
+})();
+</script>
+<script>
+(() => {
+ const panel=document.getElementById("collaboration-presence"); if(!panel)return;
+ const url=panel.dataset.liveStateUrl;
+ const content=document.getElementById("content"),stage=document.getElementById("workflow");
+ const version=document.getElementById("version-display"),saved=document.getElementById("saved-at"),status=document.getElementById("presence-status");
+ let lastVersion=Number(version?.textContent||0),localEditing=false;
+ [content,stage].forEach(el=>el&&el.addEventListener("input",()=>{localEditing=true;}));
+ async function poll(){
+  try{
+   const response=await fetch(url);if(!response.ok)return;
+   const data=await response.json();
+   if(data.version>lastVersion){
+    if(!localEditing){
+     if(content)content.value=data.content;
+     if(stage)stage.value=data.workflow_stage;
+     if(version)version.textContent=data.version;
+     if(saved)saved.textContent="Server version "+data.version+" · "+data.updated_at;
+     const display=document.getElementById("stage-display");if(display)display.textContent=data.workflow_stage;
+     lastVersion=data.version;if(status)status.textContent="Updated from "+data.updated_by;
+    }else if(status){status.textContent="A newer shared version is available. Review before syncing.";}
+   }
+  }catch(e){/* offline; queued sync remains available */}
+ }
+ setInterval(poll,5000);
+})();
+</script>
+{% endblock %}

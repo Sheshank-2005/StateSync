@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Log in | StateSync{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-6 col-lg-5"><div class="form-card mt-4">
+<span class="eyebrow">WELCOME BACK</span><h2 class="fw-bold mt-2">Log in to StateSync</h2><p class="text-secondary">Continue where you left off.</p>
+<form method="post" class="mt-4">{% csrf_token %}
+{% if form.errors %}<div class="alert alert-danger">Username or password is incorrect.</div>{% endif %}
+<div class="mb-3"><label class="form-label">Username</label><input class="form-control" type="text" name="username" required autofocus></div>
+<div class="mb-4"><label class="form-label">Password</label><input class="form-control" type="password" name="password" required></div>
+<button class="btn btn-primary w-100">Log in</button></form>
+<p class="text-center small text-secondary mt-3 mb-0">New here? <a href="{% url 'register' %}">Create an account</a></p>
+</div></div></div>
+{% endblock %}

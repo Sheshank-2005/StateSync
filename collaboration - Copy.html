@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Collaborators | StateSync{% endblock %}
+{% block content %}
+<div class="mb-4"><a href="{% url 'project_detail' project.pk %}" class="small">← Back to project</a><h2 class="fw-bold mt-2">Share {{ project.title }}</h2><p class="text-secondary">Invite an existing StateSync account and choose whether they can view or edit this project.</p></div>
+<section class="side-card mb-4">
+  <h5 class="fw-bold">Add a collaborator</h5>
+  <form method="post" class="row g-3 align-items-end">{% csrf_token %}
+    <div class="col-md-6"><label class="form-label" for="username">Username</label><input class="form-control" id="username" name="username" required placeholder="Enter their StateSync username"></div>
+    <div class="col-md-3"><label class="form-label" for="role">Permission</label><select class="form-select" id="role" name="role"><option value="viewer">Can view</option><option value="editor">Can edit</option></select></div>
+    <div class="col-md-3"><button class="btn btn-primary w-100">Add collaborator</button></div>
+  </form>
+  <p class="small text-secondary mt-2 mb-0">The invited person must already have a StateSync account. Only the project owner can manage access.</p>
+</section>
+<section class="side-card">
+  <h5 class="fw-bold">People with access</h5>
+  <div class="history-card">
+    <div class="history-item"><div><strong>{{ project.user.username }}</strong><div class="small text-secondary">Owner · Full control</div></div><span class="badge text-bg-primary">Owner</span></div>
+    {% for member in collaborators %}
+    <div class="history-item"><div><strong>{{ member.user.username }}</strong><div class="small text-secondary">{{ member.get_role_display }} · Added {{ member.created_at|date:"d M Y" }}</div></div>
+      <form method="post" action="{% url 'remove_collaborator' project.pk member.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" onclick="return confirm('Remove this person's access?')">Remove</button></form>
+    </div>
+    {% empty %}<p class="text-secondary p-3 mb-0">No collaborators yet.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

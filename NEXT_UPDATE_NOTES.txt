@@ -1,0 +1,18 @@
+StateSync Collaboration & Accessibility Update
+
+Added:
+1. Project sharing with existing StateSync usernames.
+2. Viewer and editor roles enforced by server-side project access checks.
+3. Owner-only collaborator management and access removal.
+4. Lightweight active-presence heartbeat and polling.
+5. Account-level light/dark theme preferences.
+6. Font-size, high-contrast, and reduced-motion settings.
+7. Tests covering sharing permissions and saved accessibility preferences.
+
+Run migrations before testing:
+python manage.py migrate
+
+Run all tests:
+python manage.py test
+
+Collaboration presence is lightweight polling, not a WebSocket-based live co-editing engine.

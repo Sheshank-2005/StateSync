@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Demo Guide & QA · StateSync{% endblock %}
+{% block content %}
+<section class="mb-4 p-4 p-lg-5 rounded-4 text-white" style="background:linear-gradient(120deg,#172554,#2563eb)">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8"><p class="text-uppercase small fw-bold mb-2" style="letter-spacing:.14em;color:#bfdbfe">HACKATHON DEMONSTRATION</p><h1 class="display-6 fw-bold">Show how StateSync brings work back.</h1><p class="lead mb-0" style="color:#dbeafe">A guided product walkthrough and a practical quality checklist for your final demo.</p></div>
+    <div class="col-lg-4 text-lg-end"><div class="rounded-4 p-3 d-inline-block" style="background:#ffffff20"><div class="h2 fw-bold mb-0">{{ project_count }}</div><div class="small">Active projects in your account</div><hr class="my-2"><div class="h3 fw-bold mb-0">{{ task_count }}</div><div class="small">Project tasks</div></div></div>
+  </div>
+</section>
+<div class="row g-4">
+ <div class="col-lg-7">
+  <div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body p-4">
+   <div class="d-flex justify-content-between align-items-center mb-3"><div><div class="text-primary small fw-bold">INTERACTIVE TOUR</div><h2 class="h4 fw-bold mb-0">Walk through the core experience</h2></div><span class="badge text-bg-primary" id="tour-count">Step 1 of 6</span></div>
+   <div class="progress mb-4" style="height:7px"><div id="tour-progress" class="progress-bar" role="progressbar" style="width:16.67%"></div></div>
+   <div class="tour-step" data-step="0"><div class="display-5 mb-3">🗂️</div><h3 class="h5 fw-bold">1. Organise a workspace</h3><p class="text-muted">Open the dashboard, create a project, set its priority and workflow stage, and add a task to its checklist.</p><a class="btn btn-sm btn-outline-primary" href="{% url 'dashboard' %}">Open dashboard ↗</a></div>
+   <div class="tour-step d-none" data-step="1"><div class="display-5 mb-3">✍️</div><h3 class="h5 fw-bold">2. Capture work in progress</h3><p class="text-muted">Open a project and edit its workspace notes. Wait for the save indicator. Refresh the page and verify that the saved content remains.</p>{% if demo_project %}<a class="btn btn-sm btn-outline-primary" href="{% url 'project_detail' demo_project.pk %}">Open {{ demo_project.title }} ↗</a>{% else %}<a class="btn btn-sm btn-outline-primary" href="{% url 'create_project' %}">Create a project ↗</a>{% endif %}</div>
+   <div class="tour-step d-none" data-step="2"><div class="display-5 mb-3">📴</div><h3 class="h5 fw-bold">3. Demonstrate offline recovery</h3><p class="text-muted">After the project page has loaded, disconnect the network, make a draft change, and reconnect. Confirm the local draft remains and can be synchronized. Unsynced drafts are stored in that browser.</p><span class="badge text-bg-warning">Manual test – use a safe demo project</span></div>
+   <div class="tour-step d-none" data-step="3"><div class="display-5 mb-3">🔄</div><h3 class="h5 fw-bold">4. Show sync and conflict handling</h3><p class="text-muted">Sync a project, then make a change from another browser/device using the same account. Return to the first device and sync its stale version. StateSync should report a conflict rather than silently overwrite newer server content.</p><a class="btn btn-sm btn-outline-primary" href="{% url 'device_activity' %}">View devices & activity ↗</a></div>
+   <div class="tour-step d-none" data-step="4"><div class="display-5 mb-3">🕘</div><h3 class="h5 fw-bold">5. Recover and protect work</h3><p class="text-muted">Open version history and restore a prior snapshot. Then export a workspace backup. If you test import, use a copy of the backup; restore adds projects rather than replacing existing ones.</p><a class="btn btn-sm btn-outline-primary" href="{% url 'backup_center' %}">Open backup & restore ↗</a></div>
+   <div class="tour-step d-none" data-step="5"><div class="display-5 mb-3">📊</div><h3 class="h5 fw-bold">6. Explain account-level insights</h3><p class="text-muted">Finish by showing device activity, security sessions and analytics. Explain that shared cross-device recovery requires both devices to reach the same deployed server and sign in to the same account.</p><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'analytics' %}">Analytics ↗</a><a class="btn btn-sm btn-outline-primary" href="{% url 'security_center' %}">Security ↗</a></div></div>
+   <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-4"><button class="btn btn-light" id="tour-prev" disabled>← Previous</button><button class="btn btn-primary" id="tour-next">Next step →</button></div>
+  </div></div>
+ </div>
+ <div class="col-lg-5">
+  <div class="card border-0 shadow-sm rounded-4 mb-4"><div class="card-body p-4"><div class="text-primary small fw-bold">QUALITY ASSURANCE</div><h2 class="h4 fw-bold">Final demo checklist</h2><p class="small text-muted">Tick each item only after you have tested it on your running site. Your checklist is saved in this browser.</p><div class="progress mb-3" style="height:8px"><div class="progress-bar bg-success" id="qa-progress" style="width:0%"></div></div><div class="d-flex justify-content-between small text-muted mb-3"><span id="qa-count">0 of 10 verified</span><button class="btn btn-link btn-sm p-0" id="qa-reset" type="button">Reset checklist</button></div>
+   <div class="vstack gap-3" id="qa-list">
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="auth"><span class="form-check-label fw-semibold">Registration, login and logout work</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="ownership"><span class="form-check-label fw-semibold">One user's projects are hidden from another user</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="project"><span class="form-check-label fw-semibold">Create, edit, archive and duplicate a project</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="tasks"><span class="form-check-label fw-semibold">Add, complete and delete tasks</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="autosave"><span class="form-check-label fw-semibold">Autosave survives a page refresh</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="offline"><span class="form-check-label fw-semibold">Offline draft is retained after reconnecting</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="crossdevice"><span class="form-check-label fw-semibold">Same account recovers synced work on another device</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="conflict"><span class="form-check-label fw-semibold">Stale edits trigger a conflict warning</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="backup"><span class="form-check-label fw-semibold">Backup export and restore work</span></label>
+    <label class="form-check"><input class="form-check-input qa-item" type="checkbox" value="mobile"><span class="form-check-label fw-semibold">Main pages are usable on a mobile screen</span></label>
+   </div><div class="alert alert-info small mt-3 mb-0">This is a manual verification checklist, not an automatic test runner. Do not mark a feature complete until you have tested it.</div>
+  </div></div>
+  <div class="card border-0 shadow-sm rounded-4"><div class="card-body p-4"><h2 class="h5 fw-bold">Useful demo links</h2><div class="list-group list-group-flush"><a class="list-group-item px-0" href="{% url 'dashboard' %}">Dashboard <span class="float-end">↗</span></a><a class="list-group-item px-0" href="{% url 'device_activity' %}">Devices & activity <span class="float-end">↗</span></a><a class="list-group-item px-0" href="{% url 'analytics' %}">Productivity analytics <span class="float-end">↗</span></a><a class="list-group-item px-0" href="{% url 'backup_center' %}">Backup & restore <span class="float-end">↗</span></a><a class="list-group-item px-0" href="{% url 'security_center' %}">Security centre <span class="float-end">↗</span></a></div></div></div>
+ </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+ const steps=[...document.querySelectorAll('.tour-step')], prev=document.getElementById('tour-prev'), next=document.getElementById('tour-next'), count=document.getElementById('tour-count'), bar=document.getElementById('tour-progress'); let active=0;
+ function show(i){active=Math.max(0,Math.min(i,steps.length-1));steps.forEach((s,n)=>s.classList.toggle('d-none',n!==active));prev.disabled=active===0;next.textContent=active===steps.length-1?'Start again ↻':'Next step →';count.textContent=`Step ${active+1} of ${steps.length}`;bar.style.width=((active+1)/steps.length*100)+'%';}
+ prev.addEventListener('click',()=>show(active-1));next.addEventListener('click',()=>show(active===steps.length-1?0:active+1));
+ const checks=[...document.querySelectorAll('.qa-item')], key='statesync-demo-qa-v1';
+ function render(){const done=checks.filter(c=>c.checked).length;document.getElementById('qa-count').textContent=`${done} of ${checks.length} verified`;document.getElementById('qa-progress').style.width=(done/checks.length*100)+'%';try{localStorage.setItem(key,JSON.stringify(checks.filter(c=>c.checked).map(c=>c.value)))}catch(e){}}
+ try{const saved=JSON.parse(localStorage.getItem(key)||'[]');checks.forEach(c=>c.checked=saved.includes(c.value))}catch(e){} checks.forEach(c=>c.addEventListener('change',render));document.getElementById('qa-reset').addEventListener('click',()=>{checks.forEach(c=>c.checked=false);render()});render();show(0);
+})();
+</script>
+{% endblock %}

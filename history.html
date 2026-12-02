@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Version history | StateSync{% endblock %}
+{% block content %}
+<div class="mb-4"><a href="{% url 'project_detail' project.pk %}" class="small text-decoration-none">← Back to project</a><h2 class="fw-bold mt-2">Version history</h2><p class="text-secondary">Review previous saved snapshots and restore one when needed.</p></div>
+<section class="side-card mb-3">
+  <h5 class="fw-bold">Compare two versions</h5>
+  <p class="small text-secondary">Select an older and a newer snapshot to see added, removed and changed lines.</p>
+  <form method="get" action="{% url 'compare_versions' project.pk %}" class="row g-2 align-items-end">
+    <div class="col-md-5"><label class="form-label" for="left-version">Older version</label><select class="form-select" id="left-version" name="left">{% for version in versions %}<option value="{{ version.pk }}" {% if forloop.counter == 2 %}selected{% endif %}>Version {{ version.version_number }} · {{ version.created_at|date:"d M, H:i" }}</option>{% endfor %}</select></div>
+    <div class="col-md-5"><label class="form-label" for="right-version">Newer version</label><select class="form-select" id="right-version" name="right">{% for version in versions %}<option value="{{ version.pk }}" {% if forloop.first %}selected{% endif %}>Version {{ version.version_number }} · {{ version.created_at|date:"d M, H:i" }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100" {% if versions|length < 2 %}disabled{% endif %}>Compare</button></div>
+  </form>
+</section>
+<div class="history-card">
+{% for version in versions %}
+<div class="history-item">
+  <div><div class="fw-semibold">Version {{ version.version_number }} · {{ version.workflow_stage }}</div><div class="small text-secondary">{{ version.created_at|date:"d M Y, h:i A" }} · {{ version.priority }} priority{% if version.due_date %} · Due {{ version.due_date|date:"d M Y" }}{% endif %} · {{ version.content|truncatechars:90 }}</div></div>
+  <form method="post" action="{% url 'restore_version' project.pk version.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" onclick="return confirm('Restore this version? The current state will also be kept as a newer version after restoration.')">Restore</button></form>
+</div>
+{% empty %}<p class="text-secondary mb-0">No saved versions yet. Save your project to create history.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172033"><meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}StateSync{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{% static 'workspace/style.css' %}" rel="stylesheet">
+  <link rel="manifest" href="{% static 'workspace/manifest.webmanifest' %}">
+</head>
+<body class="{% if user.is_authenticated and user.statesync_preferences.theme == 'dark' %}theme-dark{% endif %} font-{{ user.statesync_preferences.font_size|default:'normal' }}{% if user.is_authenticated and user.statesync_preferences.high_contrast %} high-contrast{% endif %}" data-reduce-motion="{% if user.is_authenticated and user.statesync_preferences.reduce_motion %}true{% else %}false{% endif %}">
+<nav class="navbar navbar-expand-lg navbar-dark topbar">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{% url 'home' %}"><span class="brand-mark">S</span> StateSync</a>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      {% if user.is_authenticated %}
+        <a class="nav-link text-light small" href="{% url 'dashboard' %}">Dashboard</a>
+        <a class="nav-link text-light small" href="{% url 'device_activity' %}">Devices</a><a class="nav-link text-light small" href="{% url 'activity_timeline' %}">Timeline</a>
+        <a class="nav-link text-light small" href="{% url 'analytics' %}">Analytics</a>
+        <a class="nav-link text-light small" href="{% url 'security_center' %}">Security</a>
+        <a class="nav-link text-light small" href="{% url 'backup_center' %}">Backup & Restore</a>
+        <a class="nav-link text-light small" href="{% url 'demo_guide' %}">Demo Guide</a>
+        <a class="nav-link text-light small" href="{% url 'accessibility_settings' %}">Appearance</a>
+        <button type="button" class="btn btn-sm btn-outline-light" id="install-app" hidden>Install app</button><div class="notification-wrap"><button type="button" class="btn btn-sm btn-outline-light" id="notification-toggle">♧ <span id="notification-count">0</span></button><div class="notification-popover" id="notification-popover" hidden><strong>Notifications</strong><div id="notification-items" class="notification-items"><small>Loading…</small></div><a href="{% url 'activity_timeline' %}" class="small">View activity timeline →</a></div></div><button type="button" class="btn btn-sm btn-outline-light command-open" aria-label="Open command palette">⌘K</button><span class="text-light small d-none d-sm-inline">Hi, {{ user.username }}</span>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-light">Log out</button></form>
+      {% else %}
+        <a class="nav-link text-light" href="{% url 'login' %}">Log in</a>
+        <a class="btn btn-sm btn-light" href="{% url 'register' %}">Create account</a>
+      {% endif %}
+    </div>
+  </div>
+</nav>
+{% if user.is_authenticated %}
+<div class="command-palette-backdrop" id="command-palette" hidden>
+  <section class="command-palette" role="dialog" aria-modal="true" aria-labelledby="command-title">
+    <div class="command-palette-search"><span>⌕</span><input id="command-search" type="search" placeholder="Search actions and pages..." autocomplete="off"><kbd>ESC</kbd></div>
+    <h2 id="command-title">Quick actions</h2>
+    <div class="command-list" id="command-list">
+      <a href="{% url 'dashboard' %}" data-command="dashboard home projects"><span class="command-icon">⌂</span><span><strong>Open dashboard</strong><small>View your workspace</small></span><kbd>G D</kbd></a>
+      <a href="{% url 'create_project' %}" data-command="new create project workspace"><span class="command-icon">＋</span><span><strong>Create a project</strong><small>Start a new workspace</small></span><kbd>N</kbd></a>
+      <a href="{% url 'activity_timeline' %}" data-command="timeline activity history events"><span class="command-icon">◷</span><span><strong>Activity timeline</strong><small>Review recent workspace events</small></span></a>
+      <a href="{% url 'analytics' %}" data-command="analytics insights progress"><span class="command-icon">▥</span><span><strong>View analytics</strong><small>Track project progress</small></span></a>
+      <a href="{% url 'backup_center' %}" data-command="backup restore export import"><span class="command-icon">↥</span><span><strong>Backup & restore</strong><small>Protect your workspace</small></span></a>
+      <a href="{% url 'device_activity' %}" data-command="devices sync activity"><span class="command-icon">▣</span><span><strong>Devices & activity</strong><small>Review connected devices</small></span></a>
+      <a href="{% url 'security_center' %}" data-command="security sessions privacy"><span class="command-icon">◇</span><span><strong>Security center</strong><small>Manage your sessions</small></span></a>
+      <a href="{% url 'accessibility_settings' %}" data-command="appearance theme accessibility"><span class="command-icon">◐</span><span><strong>Appearance & accessibility</strong><small>Personalize your workspace</small></span></a>
+    </div>
+    <p class="command-hint">Tip: Press <kbd>Ctrl</kbd> + <kbd>K</kbd> anywhere to open this palette.</p>
+  </section>
+</div>
+{% endif %}
+<main class="container py-4">
+  {% for message in messages %}<div class="alert alert-{{ message.tags|default:'success' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="container py-4 text-center text-muted small">StateSync · Your work, right where you left it.</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% if user.is_authenticated %}
+<script>
+(() => {
+ let installPrompt=null;const installButton=document.getElementById("install-app");
+ window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();installPrompt=event;if(installButton)installButton.hidden=false;});
+ if(installButton)installButton.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installButton.hidden=true;});
+ if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1"))navigator.serviceWorker.register("{% static 'workspace/sw.js' %}").catch(err=>console.warn("PWA service worker unavailable",err));
+ const toggle=document.getElementById("notification-toggle"),panel=document.getElementById("notification-popover"),list=document.getElementById("notification-items"),count=document.getElementById("notification-count");
+ async function loadNotifications(){
+  try{const r=await fetch("{% url 'notifications_feed' %}");if(!r.ok)return;const data=await r.json();count.textContent=data.count;
+   list.replaceChildren();
+   if(!data.notifications.length){const empty=document.createElement("small");empty.textContent="You're all caught up.";list.appendChild(empty);return;}
+   data.notifications.forEach(n=>{const row=document.createElement("div");row.className="notification-row";const link=document.createElement("a");link.href=n.url;const strong=document.createElement("strong");strong.textContent=n.title;const desc=document.createElement("small");desc.textContent=n.description+" · "+n.created_at;link.append(strong,desc);const read=document.createElement("button");read.type="button";read.textContent="Mark read";read.addEventListener("click",async()=>{await fetch("/notifications/"+n.id+"/read/",{method:"POST",headers:{"X-CSRFToken":document.querySelector('meta[name=csrf-token]').content,"X-Requested-With":"XMLHttpRequest"} });loadNotifications();});row.append(link,read);list.appendChild(row);});
+  }catch(e){/* notifications retry on next poll */}
+ }
+ toggle.addEventListener("click",()=>{panel.hidden=!panel.hidden;if(!panel.hidden)loadNotifications();});
+ document.addEventListener("click",e=>{if(!panel.contains(e.target)&&!toggle.contains(e.target))panel.hidden=true;});
+ loadNotifications();setInterval(loadNotifications,30000);
+})();
+</script>
+{% endif %}
+
+{% if user.is_authenticated %}
+<script>
+(() => {
+  const overlay=document.getElementById("command-palette");
+  if(!overlay)return;
+  const input=document.getElementById("command-search");
+  const items=[...overlay.querySelectorAll(".command-list a")];
+  function open(){overlay.hidden=false;input.value="";filter();setTimeout(()=>input.focus(),20);}
+  function close(){overlay.hidden=true;}
+  function filter(){const q=input.value.trim().toLowerCase();items.forEach(a=>a.hidden=!a.dataset.command.includes(q));}
+  document.querySelectorAll(".command-open").forEach(b=>b.addEventListener("click",open));
+  input.addEventListener("input",filter);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
+  document.addEventListener("keydown",e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();open();}
+    if(e.key==="Escape"&&!overlay.hidden)close();
+  });
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body></html>

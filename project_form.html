@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}New project | StateSync{% endblock %}
+{% block content %}
+<div class="mb-4"><a href="{% url 'dashboard' %}" class="small text-decoration-none">← Dashboard</a><h2 class="fw-bold mt-2">Create a project</h2><p class="text-secondary">Set up a workspace and StateSync will help preserve your progress.</p></div>
+<section class="starter-templates mb-4">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><span class="eyebrow-chip">START FASTER</span><h5 class="fw-bold mt-2 mb-1">Choose a workspace template</h5><p class="text-secondary small mb-0">Start with a structure, then make it yours.</p></div></div>
+  <div class="starter-template-grid">
+    <button type="button" class="starter-template" data-title="Web Development Project" data-description="Plan, build, test and launch a web application."><span>🌐</span><strong>Web project</strong><small>Plan · Build · Launch</small></button>
+    <button type="button" class="starter-template" data-title="Hackathon Project" data-description="Turn a problem statement into a working prototype and demo."><span>🏆</span><strong>Hackathon</strong><small>Idea · Prototype · Pitch</small></button>
+    <button type="button" class="starter-template" data-title="Study Plan" data-description="Organize topics, revision sessions and exam preparation."><span>📚</span><strong>Study plan</strong><small>Learn · Practice · Review</small></button>
+    <button type="button" class="starter-template" data-title="Personal Goal" data-description="Break a personal goal into small achievable milestones."><span>🚀</span><strong>Personal goal</strong><small>Plan · Progress · Achieve</small></button>
+  </div>
+</section>
+<div class="form-card mx-auto" style="max-width:720px"><form method="post">{% csrf_token %}
+  {% for field in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|striptags }}</div>{% endif %}</div>{% endfor %}
+  <div class="d-flex gap-2"><button class="btn btn-primary">Create workspace</button><a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Cancel</a></div>
+</form></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+ const buttons=document.querySelectorAll(".starter-template");
+ buttons.forEach(button=>button.addEventListener("click",()=>{
+  const title=document.getElementById("id_title"),description=document.getElementById("id_description");
+  if(title)title.value=button.dataset.title;
+  if(description)description.value=button.dataset.description;
+  buttons.forEach(b=>b.classList.toggle("active",b===button));
+  if(title)title.focus();
+ }));
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}StateSync | Pick up where you left off{% endblock %}
+{% block content %}
+<section class="hero rounded-4 p-4 p-lg-5 mt-3">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-7">
+      <span class="eyebrow">A WORKSPACE THAT REMEMBERS</span>
+      <h1 class="display-5 fw-bold mt-3">Your work should never start from zero.</h1>
+      <p class="lead text-secondary mt-3">StateSync saves your project progress, remembers where you were working and helps you resume on another device — even after a connection drops.</p>
+      <div class="d-flex gap-2 flex-wrap mt-4">
+        <a class="btn btn-primary btn-lg" href="{% url 'register' %}">Get started</a>
+        <a class="btn btn-outline-secondary btn-lg" href="{% url 'login' %}">Log in</a>
+      </div>
+    </div>
+    <div class="col-lg-5"><div class="preview-card">
+      <div class="d-flex justify-content-between align-items-center"><strong>Project workspace</strong><span class="status-dot">● Synced</span></div>
+      <div class="placeholder-line w-75 mt-4"></div><div class="placeholder-line w-100"></div><div class="placeholder-line w-50"></div>
+      <div class="progress mt-4" style="height:8px"><div class="progress-bar" style="width:65%"></div></div>
+      <div class="d-flex justify-content-between mt-2 small text-secondary"><span>Workflow progress</span><span>65%</span></div>
+      <div class="resume-note mt-4">↗ Ready to resume your work</div>
+    </div></div>
+  </div>
+</section>
+<div class="row g-3 mt-3">
+  <div class="col-md-4"><div class="feature-card"><div class="feature-icon">↻</div><h5>Automatic saving</h5><p>Capture working notes and workflow changes as you edit.</p></div></div>
+  <div class="col-md-4"><div class="feature-card"><div class="feature-icon">▣</div><h5>Cross-device recovery</h5><p>Sign in from another device and retrieve the latest server-synced version.</p></div></div>
+  <div class="col-md-4"><div class="feature-card"><div class="feature-icon">⌁</div><h5>Offline-ready editor</h5><p>Keep local edits in your browser and sync them when you reconnect.</p></div></div>
+</div>
+{% endblock %}

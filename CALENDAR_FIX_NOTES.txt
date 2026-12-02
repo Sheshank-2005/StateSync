@@ -1,0 +1,1 @@
+Dashboard calendar fix: month navigation now works, dates are generated dynamically, and selecting a date highlights it and displays the selected date. Project deadline integration remains represented on project cards.

@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | StateSync{% endblock %}
+
+{% block content %}
+<div class="statesync-dashboard">
+  <aside class="dashboard-sidebar">
+    <a class="sidebar-brand" href="{% url 'dashboard' %}"><span class="sidebar-brand-mark">S</span><span>StateSync</span></a>
+    <div class="sidebar-section-label">WORKSPACE</div>
+    <a class="sidebar-link active" href="{% url 'dashboard' %}"><span class="sidebar-icon">⌂</span> Dashboard</a>
+    <a class="sidebar-link" href="#projects-section"><span class="sidebar-icon">▣</span> Projects</a>
+    <a class="sidebar-link" href="#task-summary"><span class="sidebar-icon">☑</span> Tasks <span class="sidebar-count">{{ open_tasks }}</span></a>
+    <a class="sidebar-link" href="#projects-section"><span class="sidebar-icon">✎</span> Editor</a>
+    <a class="sidebar-link" href="#sync-panel"><span class="sidebar-icon">☁</span> Sync &amp; Devices</a>
+    <a class="sidebar-link" href="{% if projects %}{% url 'project_history' projects.0.pk %}{% else %}#{% endif %}"><span class="sidebar-icon">◷</span> Version History</a>
+    <a class="sidebar-link" href="#analytics-section"><span class="sidebar-icon">▥</span> Analytics</a>
+    <a class="sidebar-link" href="#calendar-panel"><span class="sidebar-icon">▦</span> Calendar</a>
+    <div class="sidebar-section-label sidebar-section-spaced">ACCOUNT</div>
+    <a class="sidebar-link" href="{% url 'dashboard' %}"><span class="sidebar-icon">⚙</span> Settings</a>
+    <a class="sidebar-link" href="mailto:support@statesync.local"><span class="sidebar-icon">?</span> Help &amp; Support</a>
+    <div class="sidebar-note"><div class="sidebar-note-icon">☁</div><strong>Your work, in sync.</strong><p>Pick up where you left off, across your devices.</p><div class="device-mini-icons">▱　▯　▯</div></div>
+  </aside>
+
+  <section class="dashboard-main">
+    <div class="dashboard-topbar">
+      <form method="get" class="top-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Search projects, tasks or notes..."></form>
+      <div class="dashboard-user"><span class="user-avatar">{{ user.username|first|upper }}</span><span><strong>{{ user.username }}</strong><small>Personal workspace</small></span></div>
+    </div>
+
+    <div class="dashboard-layout">
+      <div class="dashboard-center">
+        <section class="welcome-banner">
+          <div class="welcome-copy"><span class="welcome-eyebrow">YOUR PERSONAL WORKSPACE</span><h1>Welcome to StateSync <span>👋</span></h1><h2>Work Anywhere, Resume Instantly.</h2><p>A smart workspace that keeps your projects, tasks and progress in sync across all your devices.</p><a href="{% url 'create_project' %}" class="btn welcome-button">＋ &nbsp;New Project</a></div>
+          <div class="welcome-art"><div class="art-orbit">☁</div><div class="art-laptop"><div class="art-screen"><span>↗</span><small>STATE SYNC</small></div><div class="art-base"></div></div><div class="art-phone">☁<small>SYNCED</small></div><div class="art-plant">🌿</div></div>
+        </section>
+
+        <div class="dashboard-stats" id="analytics-section">
+          <article class="dashboard-stat stat-blue"><span class="stat-symbol">▣</span><div class="dashboard-stat-number">{{ total_projects }}</div><div class="dashboard-stat-label">Active Projects</div><small>↗ Your workspace</small></article>
+          <article class="dashboard-stat stat-purple"><span class="stat-symbol">◷</span><div class="dashboard-stat-number">{{ in_progress_projects }}</div><div class="dashboard-stat-label">In Progress</div><small>↗ Keep it moving</small></article>
+          <article class="dashboard-stat stat-green"><span class="stat-symbol">✓</span><div class="dashboard-stat-number">{{ completed_projects }}</div><div class="dashboard-stat-label">Completed</div><small>✓ Great work</small></article>
+          <article class="dashboard-stat stat-rose"><span class="stat-symbol">!</span><div class="dashboard-stat-number">{{ at_risk_projects }}</div><div class="dashboard-stat-label">At Risk</div><small>Due date check</small></article>
+        </div>
+
+        <section class="side-card browser-resume-card mb-4" id="browser-resume-card" hidden>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2"><div><span class="badge text-bg-primary mb-2">BROWSER TAB RESTORATION</span><h5 class="fw-bold mb-1">Pick up where you left off</h5><p class="text-secondary mb-0" id="browser-resume-meta">Your last StateSync workspace is available in this browser.</p></div><a href="#" id="browser-resume-link" class="btn btn-primary">Restore last workspace →</a></div>
+        </section>
+        <section class="projects-panel" id="projects-section">
+          <div class="projects-panel-heading"><div><h2>My Projects</h2><p>Your work, organized in one place.</p></div><div class="projects-heading-actions"><a href="{% url 'create_project' %}" class="btn dashboard-create-btn">＋ New Project</a></div></div>
+          <div class="project-tabs"><a class="selected" href="{% url 'dashboard' %}">All Projects ({{ total_projects|add:completed_projects }})</a><a href="?stage=In+progress">In Progress ({{ in_progress_projects }})</a><a href="?stage=Completed">Completed ({{ completed_projects }})</a><a href="?priority=High">High Priority</a><a class="archive-tab" href="?archived=1">Archive</a></div>
+          <form method="get" class="dashboard-filters"><div class="dashboard-search"><span>⌕</span><input type="search" name="q" value="{{ query }}" placeholder="Search your projects..."></div><select class="form-select" name="priority"><option value="">All priorities</option><option value="High" {% if priority_filter == 'High' %}selected{% endif %}>High priority</option><option value="Medium" {% if priority_filter == 'Medium' %}selected{% endif %}>Medium priority</option><option value="Low" {% if priority_filter == 'Low' %}selected{% endif %}>Low priority</option></select><select class="form-select" name="stage"><option value="">All stages</option>{% for item in stages %}<option value="{{ item }}" {% if stage_filter == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select><button class="btn dashboard-filter-button" type="submit">Filter</button></form>
+          <div class="dashboard-project-grid">
+            {% for project in projects %}
+            <article class="dashboard-project-card">
+              <div class="project-card-top"><span class="project-card-icon icon-{{ forloop.counter }}">{% if forloop.counter == 1 %}⌘{% elif forloop.counter == 2 %}▯{% elif forloop.counter == 3 %}▣{% elif forloop.counter == 4 %}☁{% elif forloop.counter == 5 %}✧{% else %}▤{% endif %}</span><div class="project-card-menu"><form method="post" action="{% url 'toggle_favorite' project.pk %}">{% csrf_token %}<button class="project-menu-button" title="Favorite">{% if project.is_favorite %}★{% else %}☆{% endif %}</button></form><form method="post" action="{% url 'toggle_archive' project.pk %}">{% csrf_token %}<button class="project-menu-button" title="Archive">•••</button></form></div></div>
+              <a class="dashboard-project-title" href="{% url 'project_detail' project.pk %}">{{ project.title }}</a><p class="dashboard-project-description">{{ project.description|default:"Add a short project description."|truncatechars:75 }}</p>
+              <div class="project-badges"><span class="stage-badge {% if project.workflow_stage == 'Completed' %}stage-completed{% elif project.workflow_stage == 'In progress' %}stage-progress{% else %}stage-planning{% endif %}">{{ project.workflow_stage }}</span><span class="priority-badge priority-{{ project.priority|lower }}">{{ project.priority }}</span></div>
+              <div class="project-progress-box"><div class="progress-heading"><span>Progress</span><strong>{% if project.task_total %}{% widthratio project.task_done project.task_total 100 %}{% else %}0{% endif %}%</strong></div><div class="dashboard-progress"><span style="width:{% if project.task_total %}{% widthratio project.task_done project.task_total 100 %}{% else %}0{% endif %}%"></span></div><div class="progress-foot"><span>☑ {{ project.task_done }} / {{ project.task_total }} tasks</span><span>▣ {% if project.due_date %}{{ project.due_date|date:"M d, Y" }}{% else %}No deadline{% endif %}</span></div></div>
+              <div class="project-card-footer"><span>Updated {{ project.updated_at|date:"M d, Y" }}</span><a href="{% url 'project_detail' project.pk %}">Open project →</a></div>
+            </article>
+            {% empty %}<div class="dashboard-empty"><div class="empty-project-icon">＋</div><h3>No projects found</h3><p>Try changing your filters or create a project.</p><a class="btn dashboard-create-btn" href="{% url 'create_project' %}">Create Project</a></div>{% endfor %}
+          </div>
+        </section>
+
+        <div class="bottom-widgets"><section class="widget-card activity-widget"><div class="widget-heading"><h3>◷ &nbsp;Recent Activity</h3><a href="#projects-section">View projects</a></div>{% for project in recent_projects %}<div class="activity-row"><span class="activity-check">✓</span><span><strong>{{ project.title }}</strong><small>Project workspace updated</small></span><time>{{ project.updated_at|timesince }} ago</time></div>{% empty %}<p class="muted-small">Your recent updates will appear here.</p>{% endfor %}</section><section class="widget-card progress-widget"><div class="widget-heading"><h3>▥ &nbsp;Project Progress</h3></div><div class="progress-summary"><div class="progress-donut" style="background:conic-gradient(#4389e8 0 {{ all_progress }}%, #e8eaf2 {{ all_progress }}% 100%)"><span>{{ all_progress }}%<small>Overall progress</small></span></div><div class="progress-legend"><span><i class="legend-green"></i> Completed ({{ completed_projects }})</span><span><i class="legend-blue"></i> In Progress ({{ in_progress_projects }})</span><span><i class="legend-red"></i> At Risk ({{ at_risk_projects }})</span></div></div></section></div>
+        <div class="dashboard-bottom-line" id="task-summary"><span>You have <strong>{{ open_tasks }}</strong> open tasks across your projects.</span><span>StateSync · Your work, right where you left it.</span></div>
+      </div>
+
+      <aside class="dashboard-right">
+        <section class="right-widget calendar-widget" id="calendar-panel"><div class="calendar-title"><button type="button" id="calendar-prev" aria-label="Previous month">‹</button><strong id="calendar-month-label">Calendar</strong><button type="button" id="calendar-next" aria-label="Next month">›</button></div><div class="calendar-grid calendar-days"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="calendar-grid calendar-dates" id="calendar-dates" aria-label="Calendar dates"></div><small class="calendar-note" id="calendar-selected-date" aria-live="polite">Select a date to view its deadlines.</small><div id="calendar-deadline-list" class="calendar-deadline-list" aria-live="polite"></div><a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'export_deadlines_ical' %}">↓ Export deadlines to calendar (.ics)</a><small class="calendar-note">Dots mark project deadlines. Select a date to see projects due.</small></section>
+        <section class="right-widget sync-widget" id="sync-panel"><div class="right-widget-heading"><span class="right-widget-icon cloud-icon">☁</span><div><h3>Sync Status</h3><small>Your workspace status</small></div><span class="sync-pill">Ready</span></div><p class="sync-message">Your changes are saved to this StateSync server when you sync a project.</p><div class="sync-last">↻ &nbsp;Last dashboard refresh: {% now "g:i A" %}</div></section>
+        <section class="right-widget devices-widget"><div class="right-widget-heading"><span class="right-widget-icon device-icon">▣</span><div><h3>Your Device</h3><small>Current session</small></div></div><div class="device-row"><i></i><span>Current browser</span><b>This device</b></div><p class="device-footnote">Cross-device recovery is available when you sign in to the same account on another device and connect to this server.</p></section>
+        <section class="right-widget quick-widget"><div class="right-widget-heading"><span class="right-widget-icon quick-icon">ϟ</span><div><h3>Quick Actions</h3><small>Jump back into work</small></div></div><div class="quick-grid"><a href="{% url 'create_project' %}">＋ &nbsp;New Project</a><a href="#task-summary">＋ &nbsp;View Tasks</a><a href="{% if projects %}{% url 'project_detail' projects.0.pk %}{% else %}{% url 'create_project' %}{% endif %}">✎ &nbsp;Open Editor</a><a href="{% if projects %}{% url 'project_history' projects.0.pk %}{% else %}{% url 'create_project' %}{% endif %}">◷ &nbsp;View History</a></div></section>
+      </aside>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{{ calendar_deadlines|json_script:"calendar-deadlines-data" }}
+{% block scripts %}
+<script>
+(() => {
+  const panel = document.getElementById("calendar-panel");
+  if (!panel) return;
+  const label = document.getElementById("calendar-month-label");
+  const dates = document.getElementById("calendar-dates");
+  const selectedLabel = document.getElementById("calendar-selected-date");
+  const deadlineList = document.getElementById("calendar-deadline-list");
+  const deadlineData = document.getElementById("calendar-deadlines-data");
+  const deadlines = deadlineData ? JSON.parse(deadlineData.textContent) : [];
+  const byDate = deadlines.reduce((map,item) => { (map[item.date] ||= []).push(item); return map; }, {});
+  const today = new Date();
+  let shownMonth = new Date(today.getFullYear(),today.getMonth(),1);
+  let selectedDate = new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const sameDay = (a,b) => dateKey(a) === dateKey(b);
+  function renderSelected() {
+    const key=dateKey(selectedDate);
+    selectedLabel.textContent=selectedDate.toLocaleDateString(undefined,{dateStyle:"full"});
+    deadlineList.replaceChildren();
+    const items=byDate[key] || [];
+    if(!items.length){const empty=document.createElement("p");empty.className="calendar-note mb-0";empty.textContent="No project deadlines on this date.";deadlineList.appendChild(empty);return;}
+    items.forEach(item=>{const link=document.createElement("a");link.className="calendar-deadline-item";link.href=item.url;link.textContent=item.title;deadlineList.appendChild(link);});
+  }
+  function renderCalendar() {
+    label.textContent=shownMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"});
+    dates.replaceChildren();
+    const year=shownMonth.getFullYear(),month=shownMonth.getMonth(),offset=new Date(year,month,1).getDay(),count=new Date(year,month+1,0).getDate();
+    for(let i=0;i<offset;i++){const blank=document.createElement("span");blank.className="blank";blank.setAttribute("aria-hidden","true");dates.appendChild(blank);}
+    for(let day=1;day<=count;day++){
+      const date=new Date(year,month,day),key=dateKey(date),button=document.createElement("button");
+      button.type="button";button.textContent=String(day);button.className="calendar-date-button";
+      button.setAttribute("aria-label",date.toLocaleDateString(undefined,{dateStyle:"full"})+(byDate[key]?", project deadline":""));
+      if(sameDay(date,today))button.classList.add("is-today");
+      if(sameDay(date,selectedDate))button.classList.add("is-selected");
+      if(byDate[key])button.classList.add("has-deadline");
+      button.addEventListener("click",()=>{selectedDate=date;renderCalendar();renderSelected();});
+      dates.appendChild(button);
+    }
+  }
+  document.getElementById("calendar-prev").addEventListener("click",()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()-1,1);renderCalendar();});
+  document.getElementById("calendar-next").addEventListener("click",()=>{shownMonth=new Date(shownMonth.getFullYear(),shownMonth.getMonth()+1,1);renderCalendar();});
+  renderCalendar();renderSelected();
+})();
+</script>
+<script>
+(() => {
+  const panel=document.getElementById("browser-resume-card");
+  try {
+    const saved=JSON.parse(localStorage.getItem("statesync-last-workspace")||"null");
+    if(!saved || !saved.url || !saved.url.startsWith("/projects/")) return;
+    const link=document.getElementById("browser-resume-link");
+    link.href=saved.url;
+    const when=saved.visitedAt ? new Date(saved.visitedAt).toLocaleString() : "previously";
+    document.getElementById("browser-resume-meta").textContent="Last opened: "+(saved.title||"Project workspace")+" · "+when+". Restore this workspace tab.";
+    panel.hidden=false;
+  } catch(error) { console.warn("Last workspace could not be restored",error); }
+})();
+</script>
+{% endblock %}
